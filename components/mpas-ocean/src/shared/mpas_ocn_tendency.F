@@ -91,7 +91,8 @@ module ocn_tendency
              ocn_tend_tracer, &
              ocn_tend_freq_filtered_thickness, &
              ocn_tendency_init, &
-             ocn_tend_sediment_debug_init
+             ocn_tend_sediment_debug_init, &
+             ocn_tend_sediment_debug_gather
 
    !--------------------------------------------------------------------
    !
@@ -1748,6 +1749,63 @@ contains
                           realArgs=(/latSelected, lonSelected/))
 
    end subroutine ocn_tend_sediment_debug_init!}}}
+
+!***********************************************************************
+!
+!  routine ocn_tend_sediment_debug_gather
+!
+!> \brief   Copy the sediment debug columns from the owning rank to all ranks
+!> \details
+!>  The sediment debug fields are non-decomposed (sediment class, level)
+!>  columns that only the rank owning the debug column fills. Called from
+!>  ocn_timestep after every time step, for any time integrator, this sums
+!>  each column over all MPI ranks, with the other ranks contributing zero,
+!>  so that the values written to the output stream are the owner's
+!>  whichever rank writes them.
+!
+!-----------------------------------------------------------------------
+
+   subroutine ocn_tend_sediment_debug_gather(domain)!{{{
+
+      type (domain_type), intent(inout) :: domain !< Input/Output: domain
+
+      integer, parameter :: nColumnFields = 10
+      character (len=40), dimension(nColumnFields), parameter :: columnFields = [ character(len=40) :: &
+         'sedimentDebugInitial', 'sedimentDebugPreAdvectionTendency', &
+         'sedimentDebugSettlingTendency', 'sedimentDebugAdvectionTendency', &
+         'sedimentDebugHmixTendency', 'sedimentDebugSurfaceFluxTendency', &
+         'sedimentDebugNonLocalTendency', 'sedimentDebugOtherTendency', &
+         'sedimentDebugTotalTendency', 'sedimentDebugFinal' ]
+
+      type (mpas_pool_type), pointer :: forcingPool, sedimentAuxiliaryPool
+      real (kind=RKIND), dimension(:,:), pointer :: columnField
+      real (kind=RKIND), dimension(:,:), allocatable :: localColumn, globalColumn
+      integer :: iField
+      logical :: isOwner
+
+      if (sedimentDebugGlobalCell <= 0) return
+
+      ! one block per MPI rank is assumed, as in E3SM
+      call mpas_pool_get_subpool(domain % blocklist % structs, 'forcing', forcingPool)
+      call mpas_pool_get_subpool(forcingPool, 'sedimentAuxiliary', sedimentAuxiliaryPool)
+
+      isOwner = (sedimentDebugLocalCell > 0)
+
+      do iField = 1, nColumnFields
+         call mpas_pool_get_array(sedimentAuxiliaryPool, trim(columnFields(iField)), columnField)
+         allocate(localColumn(size(columnField,1), size(columnField,2)), &
+                  globalColumn(size(columnField,1), size(columnField,2)))
+         if (isOwner) then
+            localColumn(:,:) = columnField(:,:)
+         else
+            localColumn(:,:) = 0.0_RKIND
+         endif
+         call mpas_dmpar_sum_real_array(domain % dminfo, size(localColumn), localColumn, globalColumn)
+         columnField(:,:) = globalColumn(:,:)
+         deallocate(localColumn, globalColumn)
+      enddo
+
+   end subroutine ocn_tend_sediment_debug_gather!}}}
 
 !***********************************************************************
 !
