@@ -3419,7 +3419,7 @@ Default: Defined in namelist_defaults.xml
 
 <entry id="config_river_sediment_load" type="real"
 	category="tracer_forcing_sedimentTracers" group="tracer_forcing_sedimentTracers">
-River sediment load, based on Arctic rivers
+River sediment load applied to sediment class 1 when config_use_sediment_river_flux is true; the default is the mean load of the ten major Arctic rivers (Syvitski 2002)
 
 Valid values: any positive real
 Default: Defined in namelist_defaults.xml
@@ -3427,7 +3427,7 @@ Default: Defined in namelist_defaults.xml
 
 <entry id="config_use_sediment_river_flux" type="logical"
 	category="tracer_forcing_sedimentTracers" group="tracer_forcing_sedimentTracers">
-if true, sediment input from river runoff is applied at the surface
+if true, sediment input from river runoff (river volume flux times config_river_sediment_load) is added to the surface flux of sediment class 1
 
 Valid values: .true. or .false.
 Default: Defined in namelist_defaults.xml

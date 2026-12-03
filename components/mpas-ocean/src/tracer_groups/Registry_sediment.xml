@@ -54,11 +54,11 @@
 		/>
 		<nml_option name="config_river_sediment_load" type="real" default_value="0.194"
 			units="kg m^{-3}"
-			description="River sediment load, based on Arctic rivers"
+			description="River sediment load applied to sediment class 1 when config_use_sediment_river_flux is true; the default is the mean load of the ten major Arctic rivers (Syvitski 2002)"
 			possible_values="any positive real"
 		/>
 		<nml_option name="config_use_sediment_river_flux" type="logical" default_value=".false."
-			description="if true, sediment input from river runoff is applied at the surface"
+			description="if true, sediment input from river runoff (river volume flux times config_river_sediment_load) is added to the surface flux of sediment class 1"
 			possible_values=".true. or .false."
 		/>
 		<nml_option name="config_use_sediment_sea_ice_coupling" type="logical" default_value=".false."

@@ -387,14 +387,29 @@ module ocn_tracer_sediment
 
       integer :: iCell, iClass
 
+      real (kind=RKIND), dimension(:), pointer :: riverRunoffFlux
+
       err = 0
 
-      ! Zero surface fluxes; Phase 3 will add river and ice-ocean contributions
       do iCell = 1, nCellsOwned
       do iClass = 1, size(sedimentTracers, dim=1)
          sedimentSurfaceFlux(iClass, iCell) = 0.0_RKIND
       end do
       end do
+
+      ! River sediment input into the top layer, as in the DOCr test: river
+      ! volume flux (riverRunoffFlux/rho_fw, m/s) times the river sediment load
+      ! (config_river_sediment_load, kg m-3), applied to sediment class 1.
+      ! Ice-ocean sediment fluxes are not implemented yet.
+      if (config_use_sediment_river_flux) then
+         call mpas_pool_get_array(forcingPool, 'riverRunoffFlux', riverRunoffFlux)
+         if (associated(riverRunoffFlux)) then
+            do iCell = 1, nCellsOwned
+               sedimentSurfaceFlux(1, iCell) = sedimentSurfaceFlux(1, iCell) &
+                  + max(0.0_RKIND, riverRunoffFlux(iCell)) / rho_fw * config_river_sediment_load
+            end do
+         end if
+      end if
 
    end subroutine ocn_tracer_sediment_surface_flux_compute!}}}
 
