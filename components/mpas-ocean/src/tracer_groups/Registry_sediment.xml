@@ -335,15 +335,15 @@
 			<var_array name="sedimentDebugInitial" type="real" dimensions="nVertLevels Time" packages="sedimentTracersPKG">
 				<var name="sediment1DebugInitial" array_group="sedimentDebugGRP"
 					units="kg m^{-3}"
-					description="Initial column field for sediment class 1 at the debug cell"
+					description="Sediment class 1 at the debug column at the start of the time step (time level 1)"
 				/>
 				<var name="sediment2DebugInitial" array_group="sedimentDebugGRP"
 					units="kg m^{-3}"
-					description="Initial column field for sediment class 2 at the debug cell"
+					description="Sediment class 2 at the debug column at the start of the time step (time level 1)"
 				/>
 				<var name="sediment3DebugInitial" array_group="sedimentDebugGRP"
 					units="kg m^{-3}"
-					description="Initial column field for sediment class 3 at the debug cell"
+					description="Sediment class 3 at the debug column at the start of the time step (time level 1)"
 				/>
 			</var_array>
 			<var_array name="sedimentDebugPreAdvectionTendency" type="real" dimensions="nVertLevels Time" packages="sedimentTracersPKG">
@@ -461,17 +461,53 @@
 			<var_array name="sedimentDebugFinal" type="real" dimensions="nVertLevels Time" packages="sedimentTracersPKG">
 				<var name="sediment1DebugFinal" array_group="sedimentDebugFinalGRP"
 					units="kg m^{-3}"
-					description="Estimated sediment class 1 at the debug cell after the explicit tendencies, initial + dt*total tendency/h with the current layer thickness h; excludes implicit vertical mixing and the change in layer thickness"
+					description="Sediment class 1 at the debug column after the explicit tendencies and before implicit vertical mixing, from the split_explicit_ab2 tracer update"
 				/>
 				<var name="sediment2DebugFinal" array_group="sedimentDebugFinalGRP"
 					units="kg m^{-3}"
-					description="Estimated sediment class 2 at the debug cell after the explicit tendencies, initial + dt*total tendency/h with the current layer thickness h; excludes implicit vertical mixing and the change in layer thickness"
+					description="Sediment class 2 at the debug column after the explicit tendencies and before implicit vertical mixing, from the split_explicit_ab2 tracer update"
 				/>
 				<var name="sediment3DebugFinal" array_group="sedimentDebugFinalGRP"
 					units="kg m^{-3}"
-					description="Estimated sediment class 3 at the debug cell after the explicit tendencies, initial + dt*total tendency/h with the current layer thickness h; excludes implicit vertical mixing and the change in layer thickness"
+					description="Sediment class 3 at the debug column after the explicit tendencies and before implicit vertical mixing, from the split_explicit_ab2 tracer update"
 				/>
 			</var_array>
+			<var_array name="sedimentDebugVmixTendency" type="real" dimensions="nVertLevels Time" packages="sedimentTracersPKG">
+				<var name="sediment1DebugVmixTendency" array_group="sedimentDebugVmixTendGRP"
+					units="kg m^{-2} s^{-1}"
+					description="Thickness-weighted implicit vertical mixing tendency for sediment class 1 at the debug column, h_final*(end of step - final)/dt"
+				/>
+				<var name="sediment2DebugVmixTendency" array_group="sedimentDebugVmixTendGRP"
+					units="kg m^{-2} s^{-1}"
+					description="Thickness-weighted implicit vertical mixing tendency for sediment class 2 at the debug column, h_final*(end of step - final)/dt"
+				/>
+				<var name="sediment3DebugVmixTendency" array_group="sedimentDebugVmixTendGRP"
+					units="kg m^{-2} s^{-1}"
+					description="Thickness-weighted implicit vertical mixing tendency for sediment class 3 at the debug column, h_final*(end of step - final)/dt"
+				/>
+			</var_array>
+			<var_array name="sedimentDebugEndOfStep" type="real" dimensions="nVertLevels Time" packages="sedimentTracersPKG">
+				<var name="sediment1DebugEndOfStep" array_group="sedimentDebugEndOfStepGRP"
+					units="kg m^{-3}"
+					description="Sediment class 1 at the debug column at the end of the time step, after implicit vertical mixing"
+				/>
+				<var name="sediment2DebugEndOfStep" array_group="sedimentDebugEndOfStepGRP"
+					units="kg m^{-3}"
+					description="Sediment class 2 at the debug column at the end of the time step, after implicit vertical mixing"
+				/>
+				<var name="sediment3DebugEndOfStep" array_group="sedimentDebugEndOfStepGRP"
+					units="kg m^{-3}"
+					description="Sediment class 3 at the debug column at the end of the time step, after implicit vertical mixing"
+				/>
+			</var_array>
+			<var name="sedimentDebugLayerThicknessInitial" type="real" dimensions="nVertLevels Time"
+				units="m"
+				description="Layer thickness at the sediment debug column at the start of the time step"
+			/>
+			<var name="sedimentDebugLayerThicknessFinal" type="real" dimensions="nVertLevels Time"
+				units="m"
+				description="Layer thickness at the sediment debug column at the end of the time step"
+			/>
 			<var_array name="frazilSedimentTracersTendency" type="real" dimensions="nVertLevels nCells Time" packages="sedimentTracersPKG">
 				<var name="sediment1FrazilTend" array_group="sedimentFrazilTendGRP"
 					units="kg m^{-2} s^{-1}"

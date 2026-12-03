@@ -92,6 +92,7 @@ module ocn_tendency
              ocn_tend_freq_filtered_thickness, &
              ocn_tendency_init, &
              ocn_tend_sediment_debug_init, &
+             ocn_tend_sediment_debug_vmix, &
              ocn_tend_sediment_debug_gather
 
    !--------------------------------------------------------------------
@@ -677,6 +678,10 @@ contains
          sedimentDebugTotalTendency, &
          sedimentDebugFinal
 
+      real (kind=RKIND), dimension(:), pointer :: sedimentDebugLayerThicknessInitial
+      real (kind=RKIND), dimension(:,:,:), pointer :: sedimentDebugTracerCur
+      real (kind=RKIND), dimension(:,:), pointer :: sedimentDebugThicknessCur
+
       real (kind=RKIND), dimension(:,:,:), pointer, contiguous :: &
          tracerGroup,     &! tracers in current tracer group
          tracerGroupTend, &! tendencies for current tracer group
@@ -915,6 +920,8 @@ contains
                                         sedimentDebugTotalTendency)
                call mpas_pool_get_array(sedimentAuxiliaryPool, 'sedimentDebugFinal', &
                                         sedimentDebugFinal)
+               call mpas_pool_get_array(sedimentAuxiliaryPool, 'sedimentDebugLayerThicknessInitial', &
+                                        sedimentDebugLayerThicknessInitial)
                call mpas_pool_get_array(meshPool, 'latCell', latCell)
                call mpas_pool_get_array(meshPool, 'lonCell', lonCell)
 
@@ -1027,11 +1034,18 @@ contains
          end if
 
          if (sedimentDebugHere) then
+            ! start of the time step (time level 1), which the tracer
+            ! update in the time integrator starts from
+            call mpas_pool_get_array(tracersPool, groupName, sedimentDebugTracerCur, 1)
+            call mpas_pool_get_array(statePool, 'layerThickness', sedimentDebugThicknessCur, 1)
             do n = 1, nSedimentDebugTracers
             do k = 1, nVertLevels
                sedimentDebugInitial(n, k) = &
-                  tracerGroup(n, k, sedimentDebugCell)
+                  sedimentDebugTracerCur(n, k, sedimentDebugCell)
             end do
+            end do
+            do k = 1, nVertLevels
+               sedimentDebugLayerThicknessInitial(k) = sedimentDebugThicknessCur(k, sedimentDebugCell)
             end do
          end if
 
@@ -1622,19 +1636,9 @@ contains
                   sedimentDebugPrevTend(n, k)
                sedimentDebugTotalTendency(n, k) = &
                   tracerGroupTend(n, k, sedimentDebugCell)
-               ! tendencies are thickness weighted; this estimate uses the
-               ! current layer thickness and excludes implicit vertical mixing
-               if (layerThickness(k, sedimentDebugCell) > 0.0_RKIND) then
-                  sedimentDebugFinal(n, k) = &
-                     sedimentDebugInitial(n, k) + &
-                     dt * tracerGroupTend(n, k, sedimentDebugCell) &
-                     / layerThickness(k, sedimentDebugCell)
-               else
-                  sedimentDebugFinal(n, k) = &
-                     sedimentDebugInitial(n, k)
-               end if
             end do
             end do
+            ! sedimentDebugFinal is taken from the model in ocn_tend_sediment_debug_vmix
 
             deallocate(sedimentDebugPrevTend)
          end if
@@ -1752,6 +1756,77 @@ contains
 
 !***********************************************************************
 !
+!  routine ocn_tend_sediment_debug_vmix
+!
+!> \brief   Sediment debug column before and after implicit vertical mixing
+!> \details
+!>  Called from the split_explicit_ab2 time integrator immediately before
+!>  (afterVmix = .false.) and after (afterVmix = .true.) ocn_vmix_implicit.
+!>  Before mixing it records the sediment column from the explicit tracer
+!>  update (sedimentDebugFinal) and the end-of-step layer thickness. After
+!>  mixing it records the end-of-step sediment column and the
+!>  thickness-weighted implicit vertical mixing tendency.
+!
+!-----------------------------------------------------------------------
+
+   subroutine ocn_tend_sediment_debug_vmix(domain, dt, afterVmix)!{{{
+
+      type (domain_type), intent(inout) :: domain !< Input/Output: domain
+      real (kind=RKIND), intent(in) :: dt         !< Input: time step (s)
+      logical, intent(in) :: afterVmix            !< Input: called after implicit mixing
+
+      type (mpas_pool_type), pointer :: statePool, forcingPool, tracersPool, sedimentAuxiliaryPool
+      real (kind=RKIND), dimension(:,:,:), pointer :: sedimentTracersNew
+      real (kind=RKIND), dimension(:,:), pointer :: layerThicknessNew, sedimentDebugFinal, &
+         sedimentDebugVmixTendency, sedimentDebugEndOfStep
+      real (kind=RKIND), dimension(:), pointer :: sedimentDebugLayerThicknessFinal
+      integer :: n, k, nClass, nLevels, iCell
+
+      if (sedimentDebugLocalCell <= 0) return
+
+      ! one block per MPI rank is assumed, as in E3SM
+      call mpas_pool_get_subpool(domain % blocklist % structs, 'state', statePool)
+      call mpas_pool_get_subpool(domain % blocklist % structs, 'forcing', forcingPool)
+      call mpas_pool_get_subpool(statePool, 'tracers', tracersPool)
+      call mpas_pool_get_subpool(forcingPool, 'sedimentAuxiliary', sedimentAuxiliaryPool)
+
+      call mpas_pool_get_array(sedimentAuxiliaryPool, 'sedimentDebugFinal', sedimentDebugFinal)
+      call mpas_pool_get_array(sedimentAuxiliaryPool, 'sedimentDebugVmixTendency', sedimentDebugVmixTendency)
+      call mpas_pool_get_array(sedimentAuxiliaryPool, 'sedimentDebugEndOfStep', sedimentDebugEndOfStep)
+      call mpas_pool_get_array(sedimentAuxiliaryPool, 'sedimentDebugLayerThicknessFinal', &
+                               sedimentDebugLayerThicknessFinal)
+      call mpas_pool_get_array(tracersPool, 'sedimentTracers', sedimentTracersNew, 2)
+      call mpas_pool_get_array(statePool, 'layerThickness', layerThicknessNew, 2)
+
+      iCell = sedimentDebugLocalCell
+      nClass = min(size(sedimentDebugFinal, 1), size(sedimentTracersNew, 1))
+      nLevels = size(sedimentDebugFinal, 2)
+
+      if (.not. afterVmix) then
+         do k = 1, nLevels
+            do n = 1, nClass
+               sedimentDebugFinal(n, k) = sedimentTracersNew(n, k, iCell)
+            end do
+            sedimentDebugLayerThicknessFinal(k) = layerThicknessNew(k, iCell)
+         end do
+      else
+         do k = 1, nLevels
+            do n = 1, nClass
+               sedimentDebugEndOfStep(n, k) = sedimentTracersNew(n, k, iCell)
+               if (layerThicknessNew(k, iCell) > 0.0_RKIND) then
+                  sedimentDebugVmixTendency(n, k) = layerThicknessNew(k, iCell) &
+                     * (sedimentDebugEndOfStep(n, k) - sedimentDebugFinal(n, k)) / dt
+               else
+                  sedimentDebugVmixTendency(n, k) = 0.0_RKIND
+               end if
+            end do
+         end do
+      end if
+
+   end subroutine ocn_tend_sediment_debug_vmix!}}}
+
+!***********************************************************************
+!
 !  routine ocn_tend_sediment_debug_gather
 !
 !> \brief   Copy the sediment debug columns from the owning rank to all ranks
@@ -1769,17 +1844,22 @@ contains
 
       type (domain_type), intent(inout) :: domain !< Input/Output: domain
 
-      integer, parameter :: nColumnFields = 10
+      integer, parameter :: nColumnFields = 12, nLevelFields = 2
       character (len=40), dimension(nColumnFields), parameter :: columnFields = [ character(len=40) :: &
          'sedimentDebugInitial', 'sedimentDebugPreAdvectionTendency', &
          'sedimentDebugSettlingTendency', 'sedimentDebugAdvectionTendency', &
          'sedimentDebugHmixTendency', 'sedimentDebugSurfaceFluxTendency', &
          'sedimentDebugNonLocalTendency', 'sedimentDebugOtherTendency', &
-         'sedimentDebugTotalTendency', 'sedimentDebugFinal' ]
+         'sedimentDebugTotalTendency', 'sedimentDebugFinal', &
+         'sedimentDebugVmixTendency', 'sedimentDebugEndOfStep' ]
+      character (len=40), dimension(nLevelFields), parameter :: levelFields = [ character(len=40) :: &
+         'sedimentDebugLayerThicknessInitial', 'sedimentDebugLayerThicknessFinal' ]
 
       type (mpas_pool_type), pointer :: forcingPool, sedimentAuxiliaryPool
       real (kind=RKIND), dimension(:,:), pointer :: columnField
       real (kind=RKIND), dimension(:,:), allocatable :: localColumn, globalColumn
+      real (kind=RKIND), dimension(:), pointer :: levelField
+      real (kind=RKIND), dimension(:), allocatable :: localLevels, globalLevels
       integer :: iField
       logical :: isOwner
 
@@ -1803,6 +1883,19 @@ contains
          call mpas_dmpar_sum_real_array(domain % dminfo, size(localColumn), localColumn, globalColumn)
          columnField(:,:) = globalColumn(:,:)
          deallocate(localColumn, globalColumn)
+      enddo
+
+      do iField = 1, nLevelFields
+         call mpas_pool_get_array(sedimentAuxiliaryPool, trim(levelFields(iField)), levelField)
+         allocate(localLevels(size(levelField)), globalLevels(size(levelField)))
+         if (isOwner) then
+            localLevels(:) = levelField(:)
+         else
+            localLevels(:) = 0.0_RKIND
+         endif
+         call mpas_dmpar_sum_real_array(domain % dminfo, size(localLevels), localLevels, globalLevels)
+         levelField(:) = globalLevels(:)
+         deallocate(localLevels, globalLevels)
       enddo
 
    end subroutine ocn_tend_sediment_debug_gather!}}}
