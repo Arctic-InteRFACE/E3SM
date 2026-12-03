@@ -332,7 +332,7 @@
 				units="unitless"
 				description="Mask for the selected sediment debug column (1.0 at selected cell, 0.0 elsewhere)"
 			/>
-			<var_array name="sedimentDebugInitial" type="real" dimensions="nVertLevels nCells Time" packages="sedimentTracersPKG">
+			<var_array name="sedimentDebugInitial" type="real" dimensions="nVertLevels Time" packages="sedimentTracersPKG">
 				<var name="sediment1DebugInitial" array_group="sedimentDebugGRP"
 					units="kg m^{-3}"
 					description="Initial column field for sediment class 1 at the debug cell"
@@ -346,7 +346,7 @@
 					description="Initial column field for sediment class 3 at the debug cell"
 				/>
 			</var_array>
-			<var_array name="sedimentDebugPreAdvectionTendency" type="real" dimensions="nVertLevels nCells Time" packages="sedimentTracersPKG">
+			<var_array name="sedimentDebugPreAdvectionTendency" type="real" dimensions="nVertLevels Time" packages="sedimentTracersPKG">
 				<var name="sediment1DebugPreAdvectionTendency" array_group="sedimentDebugPreAdvTendGRP"
 					units="kg m^{-2} s^{-1}"
 					description="Thickness-weighted tendency increment before advection, excluding settling and erosion, for sediment class 1 at the debug cell"
@@ -360,7 +360,7 @@
 					description="Thickness-weighted tendency increment before advection, excluding settling and erosion, for sediment class 3 at the debug cell"
 				/>
 			</var_array>
-			<var_array name="sedimentDebugSettlingTendency" type="real" dimensions="nVertLevels nCells Time" packages="sedimentTracersPKG">
+			<var_array name="sedimentDebugSettlingTendency" type="real" dimensions="nVertLevels Time" packages="sedimentTracersPKG">
 				<var name="sediment1DebugSettlingTendency" array_group="sedimentDebugSettlingTendGRP"
 					units="kg m^{-2} s^{-1}"
 					description="Thickness-weighted settling, deposition and erosion tendency for sediment class 1 at the debug cell"
@@ -374,7 +374,7 @@
 					description="Thickness-weighted settling, deposition and erosion tendency for sediment class 3 at the debug cell"
 				/>
 			</var_array>
-			<var_array name="sedimentDebugAdvectionTendency" type="real" dimensions="nVertLevels nCells Time" packages="sedimentTracersPKG">
+			<var_array name="sedimentDebugAdvectionTendency" type="real" dimensions="nVertLevels Time" packages="sedimentTracersPKG">
 				<var name="sediment1DebugAdvectionTendency" array_group="sedimentDebugAdvTendGRP"
 					units="kg m^{-2} s^{-1}"
 					description="Thickness-weighted horizontal and vertical advection tendency increment for sediment class 1 at the debug cell"
@@ -388,7 +388,7 @@
 					description="Thickness-weighted horizontal and vertical advection tendency increment for sediment class 3 at the debug cell"
 				/>
 			</var_array>
-			<var_array name="sedimentDebugHmixTendency" type="real" dimensions="nVertLevels nCells Time" packages="sedimentTracersPKG">
+			<var_array name="sedimentDebugHmixTendency" type="real" dimensions="nVertLevels Time" packages="sedimentTracersPKG">
 				<var name="sediment1DebugHmixTendency" array_group="sedimentDebugHmixTendGRP"
 					units="kg m^{-2} s^{-1}"
 					description="Thickness-weighted horizontal mixing tendency increment for sediment class 1 at the debug cell"
@@ -402,7 +402,7 @@
 					description="Thickness-weighted horizontal mixing tendency increment for sediment class 3 at the debug cell"
 				/>
 			</var_array>
-			<var_array name="sedimentDebugSurfaceFluxTendency" type="real" dimensions="nVertLevels nCells Time" packages="sedimentTracersPKG">
+			<var_array name="sedimentDebugSurfaceFluxTendency" type="real" dimensions="nVertLevels Time" packages="sedimentTracersPKG">
 				<var name="sediment1DebugSurfaceFluxTendency" array_group="sedimentDebugSurfFluxTendGRP"
 					units="kg m^{-2} s^{-1}"
 					description="Thickness-weighted surface flux tendency increment for sediment class 1 at the debug cell"
@@ -416,7 +416,7 @@
 					description="Thickness-weighted surface flux tendency increment for sediment class 3 at the debug cell"
 				/>
 			</var_array>
-			<var_array name="sedimentDebugNonLocalTendency" type="real" dimensions="nVertLevels nCells Time" packages="sedimentTracersPKG">
+			<var_array name="sedimentDebugNonLocalTendency" type="real" dimensions="nVertLevels Time" packages="sedimentTracersPKG">
 				<var name="sediment1DebugNonLocalTendency" array_group="sedimentDebugNonLocTendGRP"
 					units="kg m^{-2} s^{-1}"
 					description="Thickness-weighted short-wave and non-local KPP tendency increment for sediment class 1 at the debug cell"
@@ -430,7 +430,7 @@
 					description="Thickness-weighted short-wave and non-local KPP tendency increment for sediment class 3 at the debug cell"
 				/>
 			</var_array>
-			<var_array name="sedimentDebugOtherTendency" type="real" dimensions="nVertLevels nCells Time" packages="sedimentTracersPKG">
+			<var_array name="sedimentDebugOtherTendency" type="real" dimensions="nVertLevels Time" packages="sedimentTracersPKG">
 				<var name="sediment1DebugOtherTendency" array_group="sedimentDebugOtherGRP"
 					units="kg m^{-2} s^{-1}"
 					description="Thickness-weighted tendency increment after the non-local term (frazil) for sediment class 1 at the debug cell"
@@ -444,7 +444,7 @@
 					description="Thickness-weighted tendency increment after the non-local term (frazil) for sediment class 3 at the debug cell"
 				/>
 			</var_array>
-			<var_array name="sedimentDebugTotalTendency" type="real" dimensions="nVertLevels nCells Time" packages="sedimentTracersPKG">
+			<var_array name="sedimentDebugTotalTendency" type="real" dimensions="nVertLevels Time" packages="sedimentTracersPKG">
 				<var name="sediment1DebugTotalTendency" array_group="sedimentDebugTotTendGRP"
 					units="kg m^{-2} s^{-1}"
 					description="Thickness-weighted total tendency for sediment class 1 at the debug cell, before implicit vertical mixing"
@@ -458,7 +458,7 @@
 					description="Thickness-weighted total tendency for sediment class 3 at the debug cell, before implicit vertical mixing"
 				/>
 			</var_array>
-			<var_array name="sedimentDebugFinal" type="real" dimensions="nVertLevels nCells Time" packages="sedimentTracersPKG">
+			<var_array name="sedimentDebugFinal" type="real" dimensions="nVertLevels Time" packages="sedimentTracersPKG">
 				<var name="sediment1DebugFinal" array_group="sedimentDebugFinalGRP"
 					units="kg m^{-3}"
 					description="Estimated sediment class 1 at the debug cell after the explicit tendencies, initial + dt*total tendency/h with the current layer thickness h; excludes implicit vertical mixing and the change in layer thickness"

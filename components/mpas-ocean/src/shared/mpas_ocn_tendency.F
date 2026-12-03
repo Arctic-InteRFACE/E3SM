@@ -664,15 +664,7 @@ contains
          tracerGroupSurfaceFluxRunoff, &! runoff flux
          tracerGroupSurfaceFluxSubglacialRunoff, &! subglacial runoff flux
          tracerGroupSurfaceFluxRemoved,&! total sfc flux absorbed
-         nonLocalSurfaceTracerFlux     ! non-local fluxes (eg KPP)
-
-      real (kind=RKIND), dimension(:,:,:), pointer, contiguous :: &
-         tracerGroup,     &! tracers in current tracer group
-         tracerGroupTend, &! tendencies for current tracer group
-         activeTracers,   &! retain active tracers
-         ecosysTracers,   &! retain ecosys tracers for DMS, MacroMols
-         tracerGroupInteriorRestoringRate, &! int restoring timescale 
-         tracerGroupInteriorRestoringValue, &! int restoring value
+         nonLocalSurfaceTracerFlux,    &! non-local fluxes (eg KPP)
          sedimentDebugInitial, &
          sedimentDebugPreAdvectionTendency, &
          sedimentDebugSettlingTendency, &
@@ -683,6 +675,14 @@ contains
          sedimentDebugOtherTendency, &
          sedimentDebugTotalTendency, &
          sedimentDebugFinal
+
+      real (kind=RKIND), dimension(:,:,:), pointer, contiguous :: &
+         tracerGroup,     &! tracers in current tracer group
+         tracerGroupTend, &! tendencies for current tracer group
+         activeTracers,   &! retain active tracers
+         ecosysTracers,   &! retain ecosys tracers for DMS, MacroMols
+         tracerGroupInteriorRestoringRate, &! int restoring timescale 
+         tracerGroupInteriorRestoringValue  ! int restoring value
 
       ! Scratch Arrays
       real (kind=RKIND), dimension(:,:), allocatable :: &
@@ -969,16 +969,16 @@ contains
             ! Zero the debug fields once on every rank. Afterwards only the
             ! debug column is written, by the rank that owns it.
             sedimentDebugCellMask(:) = 0.0_RKIND
-            sedimentDebugInitial(:,:,:) = 0.0_RKIND
-            sedimentDebugPreAdvectionTendency(:,:,:) = 0.0_RKIND
-            sedimentDebugSettlingTendency(:,:,:) = 0.0_RKIND
-            sedimentDebugAdvectionTendency(:,:,:) = 0.0_RKIND
-            sedimentDebugHmixTendency(:,:,:) = 0.0_RKIND
-            sedimentDebugSurfaceFluxTendency(:,:,:) = 0.0_RKIND
-            sedimentDebugNonLocalTendency(:,:,:) = 0.0_RKIND
-            sedimentDebugOtherTendency(:,:,:) = 0.0_RKIND
-            sedimentDebugTotalTendency(:,:,:) = 0.0_RKIND
-            sedimentDebugFinal(:,:,:) = 0.0_RKIND
+            sedimentDebugInitial(:,:) = 0.0_RKIND
+            sedimentDebugPreAdvectionTendency(:,:) = 0.0_RKIND
+            sedimentDebugSettlingTendency(:,:) = 0.0_RKIND
+            sedimentDebugAdvectionTendency(:,:) = 0.0_RKIND
+            sedimentDebugHmixTendency(:,:) = 0.0_RKIND
+            sedimentDebugSurfaceFluxTendency(:,:) = 0.0_RKIND
+            sedimentDebugNonLocalTendency(:,:) = 0.0_RKIND
+            sedimentDebugOtherTendency(:,:) = 0.0_RKIND
+            sedimentDebugTotalTendency(:,:) = 0.0_RKIND
+            sedimentDebugFinal(:,:) = 0.0_RKIND
             if (sedimentDebugHere) sedimentDebugCellMask(sedimentDebugCell) = 1.0_RKIND
             sedimentDebugFieldsZeroed = .true.
          end if
@@ -1028,7 +1028,7 @@ contains
          if (sedimentDebugHere) then
             do n = 1, nSedimentDebugTracers
             do k = 1, nVertLevels
-               sedimentDebugInitial(n, k, sedimentDebugCell) = &
+               sedimentDebugInitial(n, k) = &
                   tracerGroup(n, k, sedimentDebugCell)
             end do
             end do
@@ -1149,7 +1149,7 @@ contains
             if (sedimentDebugHere) then
                do n = 1, nSedimentDebugTracers
                do k = 1, nVertLevels
-                  sedimentDebugSettlingTendency(n, k, sedimentDebugCell) = &
+                  sedimentDebugSettlingTendency(n, k) = &
                      tracerGroupTend(n, k, sedimentDebugCell) - &
                      sedimentDebugPrevTend(n, k)
                   sedimentDebugPrevTend(n, k) = tracerGroupTend(n, k, sedimentDebugCell)
@@ -1353,9 +1353,9 @@ contains
             do k = 1, nVertLevels
                ! everything before advection except settling, which is
                ! reported separately
-               sedimentDebugPreAdvectionTendency(n, k, sedimentDebugCell) = &
+               sedimentDebugPreAdvectionTendency(n, k) = &
                   tracerGroupTend(n, k, sedimentDebugCell) - &
-                  sedimentDebugSettlingTendency(n, k, sedimentDebugCell)
+                  sedimentDebugSettlingTendency(n, k)
                sedimentDebugPrevTend(n, k) = tracerGroupTend(n, k, sedimentDebugCell)
             end do
             end do
@@ -1388,7 +1388,7 @@ contains
          if (sedimentDebugHere) then
             do n = 1, nSedimentDebugTracers
             do k = 1, nVertLevels
-               sedimentDebugAdvectionTendency(n, k, sedimentDebugCell) = &
+               sedimentDebugAdvectionTendency(n, k) = &
                   tracerGroupTend(n, k, sedimentDebugCell) - &
                   sedimentDebugPrevTend(n, k)
                sedimentDebugPrevTend(n, k) = tracerGroupTend(n, k, sedimentDebugCell)
@@ -1447,7 +1447,7 @@ contains
          if (sedimentDebugHere) then
             do n = 1, nSedimentDebugTracers
             do k = 1, nVertLevels
-               sedimentDebugHmixTendency(n, k, sedimentDebugCell) = &
+               sedimentDebugHmixTendency(n, k) = &
                   tracerGroupTend(n, k, sedimentDebugCell) - &
                   sedimentDebugPrevTend(n, k)
                sedimentDebugPrevTend(n, k) = tracerGroupTend(n, k, sedimentDebugCell)
@@ -1490,7 +1490,7 @@ contains
          if (sedimentDebugHere) then
             do n = 1, nSedimentDebugTracers
             do k = 1, nVertLevels
-               sedimentDebugSurfaceFluxTendency(n, k, sedimentDebugCell) = &
+               sedimentDebugSurfaceFluxTendency(n, k) = &
                   tracerGroupTend(n, k, sedimentDebugCell) - &
                   sedimentDebugPrevTend(n, k)
                sedimentDebugPrevTend(n, k) = tracerGroupTend(n, k, sedimentDebugCell)
@@ -1600,7 +1600,7 @@ contains
          if (sedimentDebugHere) then
             do n = 1, nSedimentDebugTracers
             do k = 1, nVertLevels
-               sedimentDebugNonLocalTendency(n, k, sedimentDebugCell) = &
+               sedimentDebugNonLocalTendency(n, k) = &
                   tracerGroupTend(n, k, sedimentDebugCell) - &
                   sedimentDebugPrevTend(n, k)
                sedimentDebugPrevTend(n, k) = tracerGroupTend(n, k, sedimentDebugCell)
@@ -1616,21 +1616,21 @@ contains
          if (sedimentDebugHere) then
             do n = 1, nSedimentDebugTracers
             do k = 1, nVertLevels
-               sedimentDebugOtherTendency(n, k, sedimentDebugCell) = &
+               sedimentDebugOtherTendency(n, k) = &
                   tracerGroupTend(n, k, sedimentDebugCell) - &
                   sedimentDebugPrevTend(n, k)
-               sedimentDebugTotalTendency(n, k, sedimentDebugCell) = &
+               sedimentDebugTotalTendency(n, k) = &
                   tracerGroupTend(n, k, sedimentDebugCell)
                ! tendencies are thickness weighted; this estimate uses the
                ! current layer thickness and excludes implicit vertical mixing
                if (layerThickness(k, sedimentDebugCell) > 0.0_RKIND) then
-                  sedimentDebugFinal(n, k, sedimentDebugCell) = &
-                     sedimentDebugInitial(n, k, sedimentDebugCell) + &
+                  sedimentDebugFinal(n, k) = &
+                     sedimentDebugInitial(n, k) + &
                      dt * tracerGroupTend(n, k, sedimentDebugCell) &
                      / layerThickness(k, sedimentDebugCell)
                else
-                  sedimentDebugFinal(n, k, sedimentDebugCell) = &
-                     sedimentDebugInitial(n, k, sedimentDebugCell)
+                  sedimentDebugFinal(n, k) = &
+                     sedimentDebugInitial(n, k)
                end if
             end do
             end do

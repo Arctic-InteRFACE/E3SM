@@ -156,7 +156,7 @@
         <default_value>false</default_value>
         <values>
            <value compset="MPASO_">false</value>
-           <value compset="MPASO%*SED">true</value>
+           <value compset="MPASO%.*SED">true</value>
         </values>
         <group>case_comp</group>
         <file>env_case.xml</file>
