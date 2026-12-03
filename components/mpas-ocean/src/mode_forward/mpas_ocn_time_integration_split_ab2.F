@@ -2691,8 +2691,12 @@ module ocn_time_integration_split_ab2
       !$acc exit data delete(layerThicknessNew, normalVelocityNew)
 #endif
 
+      call ocn_tend_docr_debug_vmix(domain, dt, .false.)
+
       call ocn_vmix_implicit(dt, meshPool, statePool, forcingPool, &
                              scratchPool, err, 2)
+
+      call ocn_tend_docr_debug_vmix(domain, dt, .true.)
 
       ! Update halo on u and tracers, which were just updated for
       ! implicit vertical mixing.  If not done, this leads to lack of

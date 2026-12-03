@@ -90,7 +90,8 @@ module ocn_tendency
              ocn_tend_tracer, &
              ocn_tend_freq_filtered_thickness, &
              ocn_tendency_init, &
-             ocn_tend_docr_debug_init
+             ocn_tend_docr_debug_init, &
+             ocn_tend_docr_debug_vmix
 
    !--------------------------------------------------------------------
    !
@@ -104,6 +105,7 @@ module ocn_tendency
    integer :: docrDebugGlobalCell = 0   ! global cell ID of the debug column
    integer :: docrDebugLocalCell = 0    ! local index on the owning rank, 0 elsewhere
    logical :: docrDebugFieldsZeroed = .false.
+   integer :: docrDebugTracerIndex = 0  ! DOCr index in ecosysTracers
 
 !***********************************************************************
 
@@ -662,7 +664,11 @@ contains
          docrDebugNonLocalTendency,    &
          docrDebugOtherTendency,       &
          docrDebugTotalTendency,       &
-         docrDebugFinal
+         docrDebugFinal,               &
+         docrDebugLayerThicknessInitial
+
+      real (kind=RKIND), dimension(:,:,:), pointer :: docrDebugTracerCur
+      real (kind=RKIND), dimension(:,:), pointer :: docrDebugThicknessCur
 
       real (kind=RKIND), dimension(:,:), pointer, contiguous :: &
          layerThickness,               &! layer thickness
@@ -955,6 +961,8 @@ contains
                                         docrDebugOtherTendency)
                call mpas_pool_get_array(ecosysAuxiliaryPool, 'docrDebugTotalTendency', &
                                         docrDebugTotalTendency)
+               call mpas_pool_get_array(ecosysAuxiliaryPool, 'docrDebugLayerThicknessInitial', &
+                                        docrDebugLayerThicknessInitial)
                call mpas_pool_get_array(ecosysAuxiliaryPool, 'docrDebugFinal', &
                                         docrDebugFinal)
                docrDebugCell = docrDebugLocalCell
@@ -1052,10 +1060,15 @@ contains
          end if
 
          if (docrDebugHere) then
+            ! start of the time step (time level 1), which the tracer
+            ! update in the time integrator starts from
+            call mpas_pool_get_array(tracersPool, groupName, docrDebugTracerCur, 1)
+            call mpas_pool_get_array(statePool, 'layerThickness', docrDebugThicknessCur, 1)
             do k = 1, nVertLevels
-               docrDebugInitial(k) = &
-                  tracerGroup(sinkTracer, k, docrDebugCell)
+               docrDebugInitial(k) = docrDebugTracerCur(sinkTracer, k, docrDebugCell)
+               docrDebugLayerThicknessInitial(k) = docrDebugThicknessCur(k, docrDebugCell)
             enddo
+            docrDebugTracerIndex = sinkTracer
          endif
 
          !
@@ -1621,17 +1634,8 @@ contains
                   tracerGroupTend(sinkTracer, k, docrDebugCell) - docrDebugPrevTend(k)
                docrDebugTotalTendency(k) = &
                   tracerGroupTend(sinkTracer, k, docrDebugCell)
-               ! tendencies are thickness weighted; this estimate uses the
-               ! current layer thickness and excludes implicit vertical mixing
-               if (layerThickness(k, docrDebugCell) > 0.0_RKIND) then
-                  docrDebugFinal(k) = &
-                     docrDebugInitial(k) + &
-                     dt * tracerGroupTend(sinkTracer, k, docrDebugCell) &
-                     / layerThickness(k, docrDebugCell)
-               else
-                  docrDebugFinal(k) = docrDebugInitial(k)
-               endif
             enddo
+            ! docrDebugFinal is taken from the model in ocn_tend_docr_debug_vmix
             deallocate(docrDebugPrevTend)
          endif
 
@@ -1745,6 +1749,104 @@ contains
                           realArgs=(/latSelected, lonSelected/))
 
    end subroutine ocn_tend_docr_debug_init!}}}
+
+!***********************************************************************
+!
+!  routine ocn_tend_docr_debug_vmix
+!
+!> \brief   DOCr debug column before and after implicit vertical mixing
+!> \details
+!>  Called from the split_explicit_ab2 time integrator immediately before
+!>  (afterVmix = .false.) and after (afterVmix = .true.) ocn_vmix_implicit.
+!>  Before mixing it records the DOCr column from the explicit tracer update
+!>  (docrDebugFinal) and the end-of-step layer thickness. After mixing it
+!>  records the end-of-step DOCr column and the thickness-weighted implicit
+!>  vertical mixing tendency, then sums every DOCr debug column over all
+!>  MPI ranks (other ranks contribute zero), so that the values written to
+!>  the output stream are those of the owning rank.
+!
+!-----------------------------------------------------------------------
+
+   subroutine ocn_tend_docr_debug_vmix(domain, dt, afterVmix)!{{{
+
+      type (domain_type), intent(inout) :: domain !< Input/Output: domain
+      real (kind=RKIND), intent(in) :: dt         !< Input: time step (s)
+      logical, intent(in) :: afterVmix            !< Input: called after implicit mixing
+
+      integer, parameter :: nColumnFields = 14
+      character (len=32), dimension(nColumnFields), parameter :: columnFields = [ character(len=32) :: &
+         'docrDebugInitial', 'docrDebugPreAdvectionTendency', 'docrDebugAdvectionTendency', &
+         'docrDebugSettlingTendency', 'docrDebugHmixTendency', 'docrDebugSurfaceFluxTendency', &
+         'docrDebugNonLocalTendency', 'docrDebugOtherTendency', 'docrDebugTotalTendency', &
+         'docrDebugFinal', 'docrDebugVmixTendency', 'docrDebugEndOfStep', &
+         'docrDebugLayerThicknessInitial', 'docrDebugLayerThicknessFinal' ]
+
+      type (mpas_pool_type), pointer :: statePool, forcingPool, tracersPool, ecosysAuxiliaryPool
+      real (kind=RKIND), dimension(:,:,:), pointer :: ecosysTracersNew
+      real (kind=RKIND), dimension(:,:), pointer :: layerThicknessNew
+      real (kind=RKIND), dimension(:), pointer :: docrDebugFinal, docrDebugVmixTendency, &
+         docrDebugEndOfStep, docrDebugLayerThicknessFinal, columnField
+      real (kind=RKIND), dimension(:), allocatable :: localColumn, globalColumn
+      integer :: k, iField, nLevels, iCell
+      logical :: isOwner
+
+      if (docrDebugGlobalCell <= 0) return
+
+      ! one block per MPI rank is assumed, as in E3SM
+      call mpas_pool_get_subpool(domain % blocklist % structs, 'state', statePool)
+      call mpas_pool_get_subpool(domain % blocklist % structs, 'forcing', forcingPool)
+      call mpas_pool_get_subpool(statePool, 'tracers', tracersPool)
+      call mpas_pool_get_subpool(forcingPool, 'ecosysAuxiliary', ecosysAuxiliaryPool)
+
+      call mpas_pool_get_array(ecosysAuxiliaryPool, 'docrDebugFinal', docrDebugFinal)
+      call mpas_pool_get_array(ecosysAuxiliaryPool, 'docrDebugVmixTendency', docrDebugVmixTendency)
+      call mpas_pool_get_array(ecosysAuxiliaryPool, 'docrDebugEndOfStep', docrDebugEndOfStep)
+      call mpas_pool_get_array(ecosysAuxiliaryPool, 'docrDebugLayerThicknessFinal', &
+                               docrDebugLayerThicknessFinal)
+
+      iCell = docrDebugLocalCell
+      isOwner = (iCell > 0 .and. docrDebugTracerIndex > 0)
+      nLevels = size(docrDebugFinal)
+
+      if (isOwner) then
+         call mpas_pool_get_array(tracersPool, 'ecosysTracers', ecosysTracersNew, 2)
+         call mpas_pool_get_array(statePool, 'layerThickness', layerThicknessNew, 2)
+         if (.not. afterVmix) then
+            do k = 1, nLevels
+               docrDebugFinal(k) = ecosysTracersNew(docrDebugTracerIndex, k, iCell)
+               docrDebugLayerThicknessFinal(k) = layerThicknessNew(k, iCell)
+            enddo
+         else
+            do k = 1, nLevels
+               docrDebugEndOfStep(k) = ecosysTracersNew(docrDebugTracerIndex, k, iCell)
+               if (layerThicknessNew(k, iCell) > 0.0_RKIND) then
+                  docrDebugVmixTendency(k) = layerThicknessNew(k, iCell) &
+                     * (docrDebugEndOfStep(k) - docrDebugFinal(k)) / dt
+               else
+                  docrDebugVmixTendency(k) = 0.0_RKIND
+               endif
+            enddo
+         endif
+      endif
+
+      if (.not. afterVmix) return
+
+      ! copy the owner's columns to every rank, so the written values are
+      ! correct whichever rank writes these non-decomposed fields
+      allocate(localColumn(nLevels), globalColumn(nLevels))
+      do iField = 1, nColumnFields
+         call mpas_pool_get_array(ecosysAuxiliaryPool, trim(columnFields(iField)), columnField)
+         if (isOwner) then
+            localColumn(:) = columnField(:)
+         else
+            localColumn(:) = 0.0_RKIND
+         endif
+         call mpas_dmpar_sum_real_array(domain % dminfo, nLevels, localColumn, globalColumn)
+         columnField(:) = globalColumn(:)
+      enddo
+      deallocate(localColumn, globalColumn)
+
+   end subroutine ocn_tend_docr_debug_vmix!}}}
 
 !***********************************************************************
 !

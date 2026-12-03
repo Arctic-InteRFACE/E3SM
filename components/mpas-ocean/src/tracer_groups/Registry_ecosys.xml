@@ -741,7 +741,7 @@
 				description="Mask for the selected DOCr debug column (1.0 at selected cell, 0.0 elsewhere)"
 			/>
 			<var name="docrDebugInitial" type="real" dimensions="nVertLevels Time" units="mmol C m^{-3}"
-				description="Initial DOCr column field at the debug cell"
+				description="DOCr at the debug column at the start of the time step (time level 1)"
 			/>
 			<var name="docrDebugPreAdvectionTendency" type="real" dimensions="nVertLevels Time" units="mmol C m^{-2} s^{-1}"
 				description="Thickness-weighted DOCr tendency accumulated before advection at the debug cell"
@@ -768,7 +768,19 @@
 				description="Thickness-weighted DOCr total tendency at the debug cell, before implicit vertical mixing"
 			/>
 			<var name="docrDebugFinal" type="real" dimensions="nVertLevels Time" units="mmol C m^{-3}"
-				description="Estimated DOCr at the debug cell after the explicit tendencies, (h*initial + dt*total tendency)/h with the current layer thickness h; excludes implicit vertical mixing and the change in layer thickness"
+				description="DOCr at the debug column after the explicit tendencies and before implicit vertical mixing, from the split_explicit_ab2 tracer update"
+			/>
+			<var name="docrDebugVmixTendency" type="real" dimensions="nVertLevels Time" units="mmol C m^{-2} s^{-1}"
+				description="Thickness-weighted DOCr implicit vertical mixing tendency at the debug column, h_final*(end of step - final)/dt"
+			/>
+			<var name="docrDebugEndOfStep" type="real" dimensions="nVertLevels Time" units="mmol C m^{-3}"
+				description="DOCr at the debug column at the end of the time step, after implicit vertical mixing"
+			/>
+			<var name="docrDebugLayerThicknessInitial" type="real" dimensions="nVertLevels Time" units="m"
+				description="Layer thickness at the debug column at the start of the time step"
+			/>
+			<var name="docrDebugLayerThicknessFinal" type="real" dimensions="nVertLevels Time" units="m"
+				description="Layer thickness at the debug column at the end of the time step"
 			/>
 			<var name="FESEDFLUX" type="real" dimensions="nVertLevels nCells Time" units="mmol Fe m^{-3} m s^{-1}"
 				description="Sedimentary Fe Flux"
