@@ -36,6 +36,7 @@ module ocn_time_integration
    use ocn_time_integration_lts
    use ocn_time_integration_fblts
    use ocn_time_integration_split_ab2
+   use ocn_tendency, only: ocn_tend_docr_debug_gather
 
 
    implicit none
@@ -144,6 +145,10 @@ module ocn_time_integration
       case (timeIntSplitExplicitAB2)
          call ocn_time_integrator_split_ab2(domain, dt)
       end select
+
+      ! copy the DOCr debug columns from the owning rank to all ranks,
+      ! for any time integrator, before the end-of-step output
+      call ocn_tend_docr_debug_gather(domain)
 
       ! compute time since start of simulation, in days
       ! time variables stored in diagnostic variables

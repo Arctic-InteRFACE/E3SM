@@ -91,7 +91,8 @@ module ocn_tendency
              ocn_tend_freq_filtered_thickness, &
              ocn_tendency_init, &
              ocn_tend_docr_debug_init, &
-             ocn_tend_docr_debug_vmix
+             ocn_tend_docr_debug_vmix, &
+             ocn_tend_docr_debug_gather
 
    !--------------------------------------------------------------------
    !
@@ -1761,9 +1762,7 @@ contains
 !>  Before mixing it records the DOCr column from the explicit tracer update
 !>  (docrDebugFinal) and the end-of-step layer thickness. After mixing it
 !>  records the end-of-step DOCr column and the thickness-weighted implicit
-!>  vertical mixing tendency, then sums every DOCr debug column over all
-!>  MPI ranks (other ranks contribute zero), so that the values written to
-!>  the output stream are those of the owning rank.
+!>  vertical mixing tendency.
 !
 !-----------------------------------------------------------------------
 
@@ -1773,21 +1772,12 @@ contains
       real (kind=RKIND), intent(in) :: dt         !< Input: time step (s)
       logical, intent(in) :: afterVmix            !< Input: called after implicit mixing
 
-      integer, parameter :: nColumnFields = 14
-      character (len=32), dimension(nColumnFields), parameter :: columnFields = [ character(len=32) :: &
-         'docrDebugInitial', 'docrDebugPreAdvectionTendency', 'docrDebugAdvectionTendency', &
-         'docrDebugSettlingTendency', 'docrDebugHmixTendency', 'docrDebugSurfaceFluxTendency', &
-         'docrDebugNonLocalTendency', 'docrDebugOtherTendency', 'docrDebugTotalTendency', &
-         'docrDebugFinal', 'docrDebugVmixTendency', 'docrDebugEndOfStep', &
-         'docrDebugLayerThicknessInitial', 'docrDebugLayerThicknessFinal' ]
-
       type (mpas_pool_type), pointer :: statePool, forcingPool, tracersPool, ecosysAuxiliaryPool
       real (kind=RKIND), dimension(:,:,:), pointer :: ecosysTracersNew
       real (kind=RKIND), dimension(:,:), pointer :: layerThicknessNew
       real (kind=RKIND), dimension(:), pointer :: docrDebugFinal, docrDebugVmixTendency, &
-         docrDebugEndOfStep, docrDebugLayerThicknessFinal, columnField
-      real (kind=RKIND), dimension(:), allocatable :: localColumn, globalColumn
-      integer :: k, iField, nLevels, iCell
+         docrDebugEndOfStep, docrDebugLayerThicknessFinal
+      integer :: k, nLevels, iCell
       logical :: isOwner
 
       if (docrDebugGlobalCell <= 0) return
@@ -1829,13 +1819,52 @@ contains
          endif
       endif
 
-      if (.not. afterVmix) return
+   end subroutine ocn_tend_docr_debug_vmix!}}}
 
-      ! copy the owner's columns to every rank, so the written values are
-      ! correct whichever rank writes these non-decomposed fields
-      allocate(localColumn(nLevels), globalColumn(nLevels))
+!***********************************************************************
+!
+!  routine ocn_tend_docr_debug_gather
+!
+!> \brief   Copy the DOCr debug columns from the owning rank to all ranks
+!> \details
+!>  The DOCr debug fields are non-decomposed columns that only the rank
+!>  owning the debug column fills. Called from ocn_timestep after every
+!>  time step, for any time integrator, this sums each column over all MPI
+!>  ranks, with the other ranks contributing zero, so that the values
+!>  written to the output stream are the owner's whichever rank writes them.
+!
+!-----------------------------------------------------------------------
+
+   subroutine ocn_tend_docr_debug_gather(domain)!{{{
+
+      type (domain_type), intent(inout) :: domain !< Input/Output: domain
+
+      integer, parameter :: nColumnFields = 14
+      character (len=32), dimension(nColumnFields), parameter :: columnFields = [ character(len=32) :: &
+         'docrDebugInitial', 'docrDebugPreAdvectionTendency', 'docrDebugAdvectionTendency', &
+         'docrDebugSettlingTendency', 'docrDebugHmixTendency', 'docrDebugSurfaceFluxTendency', &
+         'docrDebugNonLocalTendency', 'docrDebugOtherTendency', 'docrDebugTotalTendency', &
+         'docrDebugFinal', 'docrDebugVmixTendency', 'docrDebugEndOfStep', &
+         'docrDebugLayerThicknessInitial', 'docrDebugLayerThicknessFinal' ]
+
+      type (mpas_pool_type), pointer :: forcingPool, ecosysAuxiliaryPool
+      real (kind=RKIND), dimension(:), pointer :: columnField
+      real (kind=RKIND), dimension(:), allocatable :: localColumn, globalColumn
+      integer :: iField, nLevels
+      logical :: isOwner
+
+      if (docrDebugGlobalCell <= 0) return
+
+      ! one block per MPI rank is assumed, as in E3SM
+      call mpas_pool_get_subpool(domain % blocklist % structs, 'forcing', forcingPool)
+      call mpas_pool_get_subpool(forcingPool, 'ecosysAuxiliary', ecosysAuxiliaryPool)
+
+      isOwner = (docrDebugLocalCell > 0)
+
       do iField = 1, nColumnFields
          call mpas_pool_get_array(ecosysAuxiliaryPool, trim(columnFields(iField)), columnField)
+         nLevels = size(columnField)
+         allocate(localColumn(nLevels), globalColumn(nLevels))
          if (isOwner) then
             localColumn(:) = columnField(:)
          else
@@ -1843,10 +1872,10 @@ contains
          endif
          call mpas_dmpar_sum_real_array(domain % dminfo, nLevels, localColumn, globalColumn)
          columnField(:) = globalColumn(:)
+         deallocate(localColumn, globalColumn)
       enddo
-      deallocate(localColumn, globalColumn)
 
-   end subroutine ocn_tend_docr_debug_vmix!}}}
+   end subroutine ocn_tend_docr_debug_gather!}}}
 
 !***********************************************************************
 !
