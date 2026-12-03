@@ -652,7 +652,17 @@ contains
          tracerGroupTTDMask                 ! mask for TTD values
 
       real (kind=RKIND), dimension(:), pointer, contiguous :: &
-         docrDebugCellMask
+         docrDebugCellMask, &
+         docrDebugInitial, &
+         docrDebugPreAdvectionTendency, &
+         docrDebugAdvectionTendency,   &
+         docrDebugSettlingTendency,    &
+         docrDebugHmixTendency,        &
+         docrDebugSurfaceFluxTendency, &
+         docrDebugNonLocalTendency,    &
+         docrDebugOtherTendency,       &
+         docrDebugTotalTendency,       &
+         docrDebugFinal
 
       real (kind=RKIND), dimension(:,:), pointer, contiguous :: &
          layerThickness,               &! layer thickness
@@ -663,17 +673,7 @@ contains
          tracerGroupSurfaceFluxRunoff, &! runoff flux
          tracerGroupSurfaceFluxSubglacialRunoff, &! subglacial runoff flux
          tracerGroupSurfaceFluxRemoved,&! total sfc flux absorbed
-         nonLocalSurfaceTracerFlux,    &! non-local fluxes (eg KPP)
-         docrDebugInitial,             &
-         docrDebugPreAdvectionTendency, &
-         docrDebugAdvectionTendency,   &
-         docrDebugSettlingTendency,    &
-         docrDebugHmixTendency,        &
-         docrDebugSurfaceFluxTendency, &
-         docrDebugNonLocalTendency,    &
-         docrDebugOtherTendency,       &
-         docrDebugTotalTendency,       &
-         docrDebugFinal
+         nonLocalSurfaceTracerFlux      ! non-local fluxes (eg KPP)
 
       real (kind=RKIND), dimension(:,:,:), pointer, contiguous :: &
          tracerGroup,     &! tracers in current tracer group
@@ -995,16 +995,16 @@ contains
             ! Zero the debug fields once on every rank. Afterwards only the
             ! debug column is written, by the rank that owns it.
             docrDebugCellMask(:) = 0.0_RKIND
-            docrDebugInitial(:,:) = 0.0_RKIND
-            docrDebugPreAdvectionTendency(:,:) = 0.0_RKIND
-            docrDebugAdvectionTendency(:,:) = 0.0_RKIND
-            docrDebugSettlingTendency(:,:) = 0.0_RKIND
-            docrDebugHmixTendency(:,:) = 0.0_RKIND
-            docrDebugSurfaceFluxTendency(:,:) = 0.0_RKIND
-            docrDebugNonLocalTendency(:,:) = 0.0_RKIND
-            docrDebugOtherTendency(:,:) = 0.0_RKIND
-            docrDebugTotalTendency(:,:) = 0.0_RKIND
-            docrDebugFinal(:,:) = 0.0_RKIND
+            docrDebugInitial(:) = 0.0_RKIND
+            docrDebugPreAdvectionTendency(:) = 0.0_RKIND
+            docrDebugAdvectionTendency(:) = 0.0_RKIND
+            docrDebugSettlingTendency(:) = 0.0_RKIND
+            docrDebugHmixTendency(:) = 0.0_RKIND
+            docrDebugSurfaceFluxTendency(:) = 0.0_RKIND
+            docrDebugNonLocalTendency(:) = 0.0_RKIND
+            docrDebugOtherTendency(:) = 0.0_RKIND
+            docrDebugTotalTendency(:) = 0.0_RKIND
+            docrDebugFinal(:) = 0.0_RKIND
             if (docrDebugHere) docrDebugCellMask(docrDebugCell) = 1.0_RKIND
             docrDebugFieldsZeroed = .true.
          endif
@@ -1053,7 +1053,7 @@ contains
 
          if (docrDebugHere) then
             do k = 1, nVertLevels
-               docrDebugInitial(k, docrDebugCell) = &
+               docrDebugInitial(k) = &
                   tracerGroup(sinkTracer, k, docrDebugCell)
             enddo
          endif
@@ -1340,7 +1340,7 @@ contains
 
          if (docrDebugHere) then
             do k = 1, nVertLevels
-               docrDebugPreAdvectionTendency(k, docrDebugCell) = &
+               docrDebugPreAdvectionTendency(k) = &
                   tracerGroupTend(sinkTracer, k, docrDebugCell)
                docrDebugPrevTend(k) = tracerGroupTend(sinkTracer, k, docrDebugCell)
             enddo
@@ -1398,11 +1398,11 @@ contains
             do k = 1, nVertLevels
                ! the advection call also adds settling, deposition and
                ! erosion; report those separately
-               docrDebugSettlingTendency(k, docrDebugCell) = &
+               docrDebugSettlingTendency(k) = &
                   sedimentSettlingTendency(k, docrDebugCell)
-               docrDebugAdvectionTendency(k, docrDebugCell) = &
+               docrDebugAdvectionTendency(k) = &
                   tracerGroupTend(sinkTracer, k, docrDebugCell) - docrDebugPrevTend(k) &
-                  - docrDebugSettlingTendency(k, docrDebugCell)
+                  - docrDebugSettlingTendency(k)
                docrDebugPrevTend(k) = tracerGroupTend(sinkTracer, k, docrDebugCell)
             enddo
          endif
@@ -1457,7 +1457,7 @@ contains
 
          if (docrDebugHere) then
             do k = 1, nVertLevels
-               docrDebugHmixTendency(k, docrDebugCell) = &
+               docrDebugHmixTendency(k) = &
                   tracerGroupTend(sinkTracer, k, docrDebugCell) - docrDebugPrevTend(k)
                docrDebugPrevTend(k) = tracerGroupTend(sinkTracer, k, docrDebugCell)
             enddo
@@ -1497,7 +1497,7 @@ contains
 
          if (docrDebugHere) then
             do k = 1, nVertLevels
-               docrDebugSurfaceFluxTendency(k, docrDebugCell) = &
+               docrDebugSurfaceFluxTendency(k) = &
                   tracerGroupTend(sinkTracer, k, docrDebugCell) - docrDebugPrevTend(k)
                docrDebugPrevTend(k) = tracerGroupTend(sinkTracer, k, docrDebugCell)
             enddo
@@ -1604,7 +1604,7 @@ contains
 
          if (docrDebugHere) then
             do k = 1, nVertLevels
-               docrDebugNonLocalTendency(k, docrDebugCell) = &
+               docrDebugNonLocalTendency(k) = &
                   tracerGroupTend(sinkTracer, k, docrDebugCell) - docrDebugPrevTend(k)
                docrDebugPrevTend(k) = tracerGroupTend(sinkTracer, k, docrDebugCell)
             enddo
@@ -1617,19 +1617,19 @@ contains
 
          if (docrDebugHere) then
             do k = 1, nVertLevels
-               docrDebugOtherTendency(k, docrDebugCell) = &
+               docrDebugOtherTendency(k) = &
                   tracerGroupTend(sinkTracer, k, docrDebugCell) - docrDebugPrevTend(k)
-               docrDebugTotalTendency(k, docrDebugCell) = &
+               docrDebugTotalTendency(k) = &
                   tracerGroupTend(sinkTracer, k, docrDebugCell)
                ! tendencies are thickness weighted; this estimate uses the
                ! current layer thickness and excludes implicit vertical mixing
                if (layerThickness(k, docrDebugCell) > 0.0_RKIND) then
-                  docrDebugFinal(k, docrDebugCell) = &
-                     docrDebugInitial(k, docrDebugCell) + &
+                  docrDebugFinal(k) = &
+                     docrDebugInitial(k) + &
                      dt * tracerGroupTend(sinkTracer, k, docrDebugCell) &
                      / layerThickness(k, docrDebugCell)
                else
-                  docrDebugFinal(k, docrDebugCell) = docrDebugInitial(k, docrDebugCell)
+                  docrDebugFinal(k) = docrDebugInitial(k)
                endif
             enddo
             deallocate(docrDebugPrevTend)
